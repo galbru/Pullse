@@ -8,6 +8,8 @@ Added, Changed, Deprecated or Removed is a minor, and Breaking is a major.
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-16
+
 ### Added
 - An open pull request with unresolved review conversations shows how many in an orange
   chip next to its CI and review status, and hovering over its heading says so.
