@@ -166,6 +166,12 @@ public struct Repository: Decodable, Sendable {
     }
 }
 
+/// A review conversation: an inline comment and its replies, which someone resolves once
+/// it's dealt with.
+public struct ReviewThread: Decodable, Sendable {
+    public let isResolved: Bool
+}
+
 public struct PullRequest: Decodable, Sendable {
     public let id: String
     public let number: Int
@@ -195,6 +201,9 @@ public struct PullRequest: Decodable, Sendable {
     public var isCrossRepository: Bool? = nil
     /// True while it waits in the base branch's merge queue. Only requested for my own PRs.
     public var isInMergeQueue: Bool? = nil
+    /// Its review conversations, for counting the unresolved ones. Only requested for my
+    /// own PRs.
+    public var reviewThreads: Connection<ReviewThread>? = nil
 
     public var checks: [CheckContext] {
         commits?.items.last?.commit.statusCheckRollup?.contexts.items ?? []

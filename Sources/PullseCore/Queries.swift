@@ -56,6 +56,7 @@ enum Queries {
           ...ConversationFields
           isDraft reviewDecision mergeable
           baseRefName headRefName isCrossRepository isInMergeQueue
+          reviewThreads(first: 100) { nodes { isResolved } }
           commits(last: 1) {
             nodes {
               commit {

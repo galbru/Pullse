@@ -17,6 +17,8 @@ public struct OpenPullRequest: Sendable, Hashable {
     public let review: ReviewState?
     /// Waiting in the merge queue, to be merged once its turn comes and checks pass.
     public let inMergeQueue: Bool
+    /// Review conversations nobody has resolved yet (of the first 100).
+    public let unresolvedThreads: Int
     /// The branch it merges into, and its own branch. Nil when it comes from a fork,
     /// whose branch names say nothing about the base repository's.
     public let baseRef: String?
@@ -28,7 +30,8 @@ public struct OpenPullRequest: Sendable, Hashable {
     public init(
         repo: String, number: Int, title: String, url: String, createdAt: Date,
         isDraft: Bool = false, ci: CIState? = nil, review: ReviewState? = nil,
-        baseRef: String? = nil, headRef: String? = nil, inMergeQueue: Bool = false
+        baseRef: String? = nil, headRef: String? = nil, inMergeQueue: Bool = false,
+        unresolvedThreads: Int = 0
     ) {
         self.repo = repo
         self.number = number
@@ -41,6 +44,7 @@ public struct OpenPullRequest: Sendable, Hashable {
         self.baseRef = baseRef
         self.headRef = headRef
         self.inMergeQueue = inMergeQueue
+        self.unresolvedThreads = unresolvedThreads
     }
 
     public init(_ pr: PullRequest) {
@@ -62,7 +66,8 @@ public struct OpenPullRequest: Sendable, Hashable {
             repo: pr.repository.nameWithOwner, number: pr.number, title: pr.title, url: pr.url,
             createdAt: pr.createdAt, isDraft: pr.isDraft ?? false, ci: ci, review: review,
             baseRef: fromFork ? nil : pr.baseRefName, headRef: fromFork ? nil : pr.headRefName,
-            inMergeQueue: pr.isInMergeQueue ?? false
+            inMergeQueue: pr.isInMergeQueue ?? false,
+            unresolvedThreads: pr.reviewThreads?.items.filter { !$0.isResolved }.count ?? 0
         )
     }
 

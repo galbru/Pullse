@@ -99,23 +99,26 @@ enum Capture {
     }
 
     /// The sample user's open PRs: two with activity in `sampleEvents`, two without.
-    /// api#415 is stacked on api#412, and web#88 is in the merge queue.
+    /// api#415 is stacked on api#412, which has two unresolved conversations, and web#88
+    /// is in the merge queue.
     static func sampleOpenPRs(now: Date) -> [OpenPullRequest] {
         func pr(_ repo: String, _ number: Int, _ title: String, daysAgo: Double,
                 draft: Bool = false, ci: OpenPullRequest.CIState?,
                 review: OpenPullRequest.ReviewState?,
-                base: String = "main", head: String? = nil, queued: Bool = false) -> OpenPullRequest {
+                base: String = "main", head: String? = nil, queued: Bool = false,
+                unresolved: Int = 0) -> OpenPullRequest {
             OpenPullRequest(
                 repo: repo, number: number, title: title,
                 url: "https://github.com/\(repo)/pull/\(number)",
                 createdAt: now.addingTimeInterval(-daysAgo * 86_400),
                 isDraft: draft, ci: ci, review: review,
-                baseRef: base, headRef: head ?? "branch-\(number)", inMergeQueue: queued
+                baseRef: base, headRef: head ?? "branch-\(number)", inMergeQueue: queued,
+                unresolvedThreads: unresolved
             )
         }
         return [
             pr("acme/api", 412, "Add rate limiting to the public API", daysAgo: 3,
-               ci: .failing, review: .changesRequested, head: "rate-limit"),
+               ci: .failing, review: .changesRequested, head: "rate-limit", unresolved: 2),
             pr("acme/api", 415, "Rate limit the webhook endpoints", daysAgo: 2,
                ci: .passing, review: .required, base: "rate-limit"),
             pr("acme/web", 88, "Dark mode for the dashboard", daysAgo: 5,

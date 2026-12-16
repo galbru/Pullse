@@ -483,6 +483,9 @@ private struct GroupHeader: View {
         var lines = [group.title]
         if let stack = group.open?.stack { lines.append("Stacked: \(stack.description)") }
         if group.open?.inMergeQueue == true { lines.append("In the merge queue") }
+        if let unresolved = group.open?.unresolvedThreads, unresolved > 0 {
+            lines.append(unresolved == 1 ? "1 unresolved conversation" : "\(unresolved) unresolved conversations")
+        }
         lines += group.deploys.map(\.summary)
         lines.append(group.deployRun == nil ? "Open the pull request"
             : group.deployPhase == .waiting ? "Open the workflow run to approve it" : "Open the workflow run")
@@ -597,12 +600,14 @@ private struct DeployChips: View {
     }
 }
 
-/// An open PR's stack position, CI and review status, under its title in the group header.
+/// An open PR's stack position, CI and review status, and unresolved conversations, under
+/// its title in the group header.
 private struct StatusChips: View {
     let pr: OpenPullRequest
 
     static func hasAny(_ pr: OpenPullRequest) -> Bool {
         pr.inMergeQueue || pr.stack != nil || pr.ci != nil || pr.isDraft || pr.review != nil
+            || pr.unresolvedThreads > 0
     }
 
     var body: some View {
@@ -629,6 +634,10 @@ private struct StatusChips: View {
                 case .required: chip("Review", icon: nil, tint: .secondary)
                 case nil: EmptyView()
                 }
+            }
+            // Comments still waiting for an answer or a fix, whatever the review says.
+            if pr.unresolvedThreads > 0 {
+                chip("\(pr.unresolvedThreads)", icon: "text.bubble", tint: .orange)
             }
         }
         .fixedSize()

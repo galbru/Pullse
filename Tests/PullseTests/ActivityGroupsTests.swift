@@ -110,6 +110,17 @@ func reviewDecisionBecomesTheReviewChip(decision: String, expected: OpenPullRequ
     #expect(!OpenPullRequest(mentioned).inMergeQueue)
 }
 
+@Test func onlyUnresolvedConversationsAreCounted() throws {
+    #expect(try openPR(pr(resolved: [false, true, false, true])).unresolvedThreads == 2)
+    #expect(try openPR(pr(resolved: [true])).unresolvedThreads == 0)
+    #expect(try openPR(pr()).unresolvedThreads == 0)
+    // Not asked for in the mentions query.
+    let fields = pr(author: actor("alice")).filter { $0.key != "reviewThreads" }
+    let mentioned = try #require(try snapshot(mentioned: [fields]).mentionedPullRequests.first)
+    #expect(mentioned.reviewThreads == nil)
+    #expect(OpenPullRequest(mentioned).unresolvedThreads == 0)
+}
+
 @Test func mentionedPullRequestsStillDecodeWithoutTheStatusFields() throws {
     let fields = pr(author: actor("alice")).filter { !["isDraft", "reviewDecision", "commits"].contains($0.key) }
     let mentioned = try #require(try snapshot(mentioned: [fields]).mentionedPullRequests.first)
