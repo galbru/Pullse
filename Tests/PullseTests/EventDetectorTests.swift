@@ -216,3 +216,13 @@ import Testing
         let _: MentionsData = try GitHubClient.decode(json)
     }
 }
+
+@Test func eventsKnowWhenTheirPullRequestWasOpened() throws {
+    let opened = t0.addingTimeInterval(-3 * 86_400)
+    let snap = try snapshot(mine: [pr(
+        comments: [comment("c1")], checks: [checkRun("k1", name: "test", conclusion: "FAILURE")], createdAt: opened
+    )])
+    let events = detect(snap)
+    #expect(events.count == 2)
+    #expect(events.allSatisfy { $0.prCreatedAt == opened })
+}

@@ -15,7 +15,7 @@ private func prURL(_ number: Int, repo: String = api) -> String {
 /// queue's checks, run on the merge commit minutes before it.
 private func merged(
     _ number: Int, repo: String = api, at date: Date = t0, committed: Date? = nil,
-    runs: [String]? = ["IN_PROGRESS"], queueRuns: [String] = []
+    runs: [String]? = ["IN_PROGRESS"], queueRuns: [String] = [], opened: Date? = nil
 ) -> [String: Any] {
     func suite(_ status: String, _ id: String, created: Date) -> [String: Any] {
         ["status": status, "app": ["slug": "github-actions"], "createdAt": stamp(created),
@@ -29,7 +29,8 @@ private func merged(
     }
     return [
         "id": "PR_\(number)", "number": number, "title": "Change \(number)", "url": prURL(number, repo: repo),
-        "mergedAt": stamp(date), "repository": ["nameWithOwner": repo],
+        "mergedAt": stamp(date), "createdAt": stamp(opened ?? date.addingTimeInterval(-86_400)),
+        "repository": ["nameWithOwner": repo],
         "mergeCommit": [
             "oid": "c\(number)", "committedDate": stamp(committed ?? date),
             "checkSuites": ["nodes": queue + push],
@@ -362,4 +363,24 @@ private func track(
     let earlier = merged(1, at: now.addingTimeInterval(-5 * 60), runs: [], queueRuns: ["COMPLETED"])
     let (watches, _) = track(try deploySnapshot(merged: [later, earlier]), at: now.addingTimeInterval(11 * 60))
     #expect(watches.map(\.number) == [2])
+}
+
+// MARK: - When it was opened
+
+@Test func aFollowedDeployKnowsWhenItsPullRequestWasOpened() throws {
+    let opened = t0.addingTimeInterval(-5 * 86_400)
+    let snap = try deploySnapshot(merged: [merged(5, at: now, opened: opened)], repositories: [
+        api: repository(deployments: [deployment("c5", "WAITING", committed: now)]),
+    ])
+    let (watches, events) = track(snap)
+    #expect(watches.map(\.prCreatedAt) == [opened])
+    #expect(events.map(\.prCreatedAt) == [opened])
+
+    // One saved before Pullse recorded it gets it on the next poll.
+    let saved = watches.map { watch in
+        var old = watch
+        old.prCreatedAt = nil
+        return old
+    }
+    #expect(track(saved, snap).watches.map(\.prCreatedAt) == [opened])
 }

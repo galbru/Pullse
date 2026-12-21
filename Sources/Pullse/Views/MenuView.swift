@@ -243,7 +243,8 @@ struct MenuView: View {
         ActivityGroups.build(
             history: model.history,
             open: model.settings.current.showOpenPullRequests ? model.openPRs : nil,
-            deploys: model.deploys
+            deploys: model.deploys,
+            sort: model.settings.current.activitySort
         )
     }
 }

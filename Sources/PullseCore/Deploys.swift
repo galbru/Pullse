@@ -30,6 +30,7 @@ public struct MergedPullRequest: Decodable, Sendable {
     public let title: String
     public let url: String
     public let mergedAt: Date?
+    public var createdAt: Date? = nil
     public let repository: Repository
     public let mergeCommit: MergeCommit?
 
@@ -177,11 +178,15 @@ public struct DeployWatch: Codable, Sendable, Hashable, Identifiable {
     /// pending, the deployment's while waiting (where it's approved), and the one that took
     /// it out once approved.
     public var link: String?
+    /// When the pull request was opened, for ordering the menu by it. Nil in watches saved
+    /// before it was recorded, until the next poll fills it in.
+    public var prCreatedAt: Date?
 
     public init(
         repo: String, number: Int, title: String, prURL: String, environment: String,
         commit: String, commitDate: Date?, mergedAt: Date, phase: Phase, changedAt: Date,
-        coveredBy: String? = nil, isCleared: Bool = false, link: String? = nil
+        coveredBy: String? = nil, isCleared: Bool = false, link: String? = nil,
+        prCreatedAt: Date? = nil
     ) {
         self.repo = repo
         self.number = number
@@ -196,6 +201,7 @@ public struct DeployWatch: Codable, Sendable, Hashable, Identifiable {
         self.coveredBy = coveredBy
         self.isCleared = isCleared
         self.link = link
+        self.prCreatedAt = prCreatedAt
     }
 
     public var id: String { prURL + "\n" + environment }
@@ -253,11 +259,13 @@ public enum DeployTracker {
                 id: "deploy:\(watch.environment):\(watch.prURL):\(watch.phase.rawValue)", kind: .deploy,
                 repo: watch.repo, number: watch.number, prTitle: watch.title, prURL: watch.prURL,
                 author: nil, headline: headline(watch), snippet: snippet(watch),
-                url: link ?? watch.prURL, date: now, isNegative: watch.phase == .waiting
+                url: link ?? watch.prURL, date: now, isNegative: watch.phase == .waiting,
+                prCreatedAt: watch.prCreatedAt
             ))
         }
 
         for var watch in watches {
+            watch.prCreatedAt = watch.prCreatedAt ?? merged[watch.prURL]?.createdAt
             if watch.isCleared {
                 if watch.mergedAt >= now.addingTimeInterval(-clearedRetention) { result.append(watch) }
                 continue
@@ -297,7 +305,7 @@ public enum DeployTracker {
                 var watch = DeployWatch(
                     repo: pr.repository.nameWithOwner, number: pr.number, title: pr.title, prURL: pr.url,
                     environment: environment, commit: commit.oid, commitDate: commit.committedDate,
-                    mergedAt: mergedAt, phase: .pending, changedAt: now
+                    mergedAt: mergedAt, phase: .pending, changedAt: now, prCreatedAt: pr.createdAt
                 )
                 guard !followed.contains(watch.id),
                       let found = resolve(watch, in: repository, pr: pr, carrier: carrier(of: pr, among: snapshot.merged), now: now)

@@ -8,6 +8,11 @@ Added, Changed, Deprecated or Removed is a minor, and Breaking is a major.
 
 ## [Unreleased]
 
+### Added
+- Choose how the menu orders pull requests (Settings → Notifications → Order): by recent
+  activity (as before), by repository and number, or newest opened first. A stack's pull
+  requests stay together in every order.
+
 ## [0.17.0] - 2026-12-16
 
 ### Added

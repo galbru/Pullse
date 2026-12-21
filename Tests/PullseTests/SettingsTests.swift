@@ -134,3 +134,15 @@ private func write(_ text: String, to file: SettingsFile) throws {
     #expect(detector.mutedRepos == ["sandbox", "acme/legacy", "docs"])
     #expect(detector.ignoreDrafts)
 }
+
+@Test func theMenuIsOrderedByActivityUnlessTheFileSaysOtherwise() throws {
+    func decode(_ json: String) throws -> ActivitySort {
+        try JSONDecoder().decode(PullseSettings.self, from: Data(json.utf8)).activitySort
+    }
+    #expect(PullseSettings().activitySort == .activity)
+    #expect(try decode(#"{ "org": "acme" }"#) == .activity)
+    #expect(try decode(#"{ "activitySort": "name" }"#) == .name)
+    #expect(try decode(#"{ "activitySort": "created" }"#) == .created)
+    // Unknown (a newer version's, or mistyped): the default, not a broken file.
+    #expect(try decode(#"{ "activitySort": "stars" }"#) == .activity)
+}

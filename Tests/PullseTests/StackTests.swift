@@ -121,3 +121,31 @@ private func stacks(_ prs: [OpenPullRequest]) -> [String: StackPosition] {
     #expect(groups.map(\.stackedWithPrevious) == [false, false, true, true, false])
     #expect(groups.map(\.stackedWithNext) == [false, true, true, false, false])
 }
+
+@Test(arguments: [
+    // By name the stack goes where its bottom PR (#1) would.
+    (ActivitySort.name, ["api#1", "api#2", "api#3", "api#7", "api#8"]),
+    // By creation it goes where its newest PR (#2) would: after #8, before #7, though
+    // #7 has the newest activity.
+    (.created, ["api#8", "api#1", "api#2", "api#3", "api#7"]),
+    (.activity, ["api#7", "api#8", "api#1", "api#2", "api#3"]),
+])
+func aStackStaysTogetherInEveryOrder(sort: ActivitySort, expected: [String]) throws {
+    let day: TimeInterval = 86_400
+    let prs = try open([
+        pr(number: 1, createdAt: t0.addingTimeInterval(-9 * day)),
+        pr(number: 2, createdAt: t0.addingTimeInterval(-1 * day), base: "branch-1"),
+        pr(number: 3, createdAt: t0.addingTimeInterval(-8 * day), base: "branch-2"),
+        pr(number: 7, createdAt: t0.addingTimeInterval(-3 * day)),
+        pr(number: 8, createdAt: t0.addingTimeInterval(-0.5 * day)),
+    ])
+    let comment = PREvent(
+        id: "c", kind: .comment, repo: "acme/api", number: 7, prTitle: "A change",
+        prURL: "https://github.com/acme/api/pull/7", author: "alice",
+        headline: "alice commented", snippet: "", url: "https://github.com/c/c", date: now
+    )
+    let groups = ActivityGroups.build(history: [comment], open: prs, sort: sort)
+    #expect(groups.map(\.label) == expected)
+    let stacked = groups.map(\.stackedWithPrevious)
+    #expect(stacked.filter { $0 }.count == 2)
+}
