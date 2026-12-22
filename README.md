@@ -24,7 +24,10 @@ even when nothing new has happened on it; turn off **Show open pull requests in 
 of the one before it, show their place in the stack ("2/3") and are listed together. A PR
 with review conversations nobody has resolved yet shows how many, in an orange chip. The
 menu lists the most recent activity first; **Order** in the same section lists PRs by
-repository and number, or newest opened first, instead.
+repository and number, or newest opened first, instead. Right-click a PR to snooze it,
+or its whole stack: it leaves the menu and stops notifying for the time set under
+**Snooze** in Settings (1 hour to 1 week, or forever), and **Show All Again** brings every
+snoozed PR back.
 
 After a merge, a PR stays in the menu while its deploy heads for an environment that needs
 approval: orange until the workflow reaches it, red while the deploy waits for someone to

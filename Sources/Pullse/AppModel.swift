@@ -16,7 +16,19 @@ final class AppModel {
     /// banners), in words for the user.
     private(set) var notificationProblem: String?
 
-    var unreadCount: Int { history.filter(\.isUnread).count }
+    /// Unread events the menu shows: a snoozed PR's wait until it's back.
+    var unreadCount: Int {
+        let snoozed = snoozedURLs
+        return history.filter { $0.isUnread && !snoozed.contains($0.prURL) }.count
+    }
+
+    /// Pull requests snoozed or hidden from the menu, including any whose time is up
+    /// (the next poll drops those); `snoozedURLs` is the ones still hidden.
+    private(set) var snoozes: [Snooze] = []
+
+    var snoozedURLs: Set<String> {
+        Set(snoozes.filter { $0.isActive(at: Date()) }.map(\.prURL))
+    }
 
     /// The open PRs to show: none from another org (the org was just changed and not polled
     /// yet), none from muted repositories, and no drafts when they're ignored.
@@ -72,6 +84,7 @@ final class AppModel {
         state = store.load()
         history = state.history
         trackedDeploys = state.deploys
+        snoozes = state.snoozes
     }
 
     /// Demo GIFs only: show a finished poll without talking to GitHub.
@@ -179,6 +192,12 @@ final class AppModel {
             }
             state.record(events)
             history = state.history
+            // Snoozes that ended, or whose PR Pullse has nothing left about, go.
+            let known = Set(snapshot.myPullRequests.map(\.url) + state.history.map(\.prURL) + state.deploys.map(\.prURL))
+            if state.pruneSnoozes(now: now, known: known) { snoozes = state.snoozes }
+            // A snoozed PR's events are kept for when it's back, but don't notify.
+            let snoozed = state.snoozedURLs(at: now)
+            events.removeAll { snoozed.contains($0.prURL) }
             // Stacks are found before muted repos and ignored drafts are hidden, so a PR
             // keeps its place in a stack when one below it isn't shown.
             polledOpenPRs = (org, Stacks.assign(snapshot.myPullRequests.map(OpenPullRequest.init)))
@@ -305,7 +324,9 @@ final class AppModel {
 
     func markAllRead() {
         guard unreadCount > 0 else { return }
-        for index in state.history.indices {
+        // A snoozed PR's events stay unread, for when it's back.
+        let snoozed = snoozedURLs
+        for index in state.history.indices where !snoozed.contains(state.history[index].prURL) {
             state.history[index].isUnread = false
         }
         history = state.history
@@ -357,6 +378,21 @@ final class AppModel {
             state.deploys[index].isCleared = true
         }
         trackedDeploys = state.deploys
+        save()
+    }
+
+    /// Hides these pull requests from the menu, and their notifications, for the time set
+    /// in Settings.
+    func snooze(_ urls: [String]) {
+        state.snooze(urls, for: settings.current.snoozeDuration, now: Date())
+        snoozes = state.snoozes
+        save()
+    }
+
+    /// Brings every snoozed and hidden pull request back.
+    func resetSnoozes() {
+        state.snoozes = []
+        snoozes = []
         save()
     }
 

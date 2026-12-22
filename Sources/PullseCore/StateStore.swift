@@ -9,6 +9,8 @@ public struct PersistedState: Codable, Sendable {
     public var lastRunVersion: String?
     /// Merged pull requests whose deploy waits, or waited, for approval.
     public var deploys: [DeployWatch] = []
+    /// Pull requests snoozed or hidden from the menu (`Snooze.swift`).
+    public var snoozes: [Snooze] = []
 
     public static let historyLimit = 100
 
@@ -21,6 +23,7 @@ public struct PersistedState: Codable, Sendable {
         history = try c.decodeIfPresent([PREvent].self, forKey: .history) ?? []
         lastRunVersion = try c.decodeIfPresent(String.self, forKey: .lastRunVersion)
         deploys = try c.decodeIfPresent([DeployWatch].self, forKey: .deploys) ?? []
+        snoozes = try c.decodeIfPresent([Snooze].self, forKey: .snoozes) ?? []
     }
 
     public mutating func record(_ events: [PREvent]) {

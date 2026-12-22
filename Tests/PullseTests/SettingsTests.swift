@@ -146,3 +146,14 @@ private func write(_ text: String, to file: SettingsFile) throws {
     // Unknown (a newer version's, or mistyped): the default, not a broken file.
     #expect(try decode(#"{ "activitySort": "stars" }"#) == .activity)
 }
+
+@Test func snoozingLastsADayUnlessTheFileSaysOtherwise() throws {
+    func decode(_ json: String) throws -> SnoozeDuration {
+        try JSONDecoder().decode(PullseSettings.self, from: Data(json.utf8)).snoozeDuration
+    }
+    #expect(PullseSettings().snoozeDuration == .day)
+    #expect(try decode(#"{ "org": "acme" }"#) == .day)
+    #expect(try decode(#"{ "snoozeDuration": "week" }"#) == .week)
+    #expect(try decode(#"{ "snoozeDuration": "forever" }"#) == .forever)
+    #expect(try decode(#"{ "snoozeDuration": "fortnight" }"#) == .day)
+}
