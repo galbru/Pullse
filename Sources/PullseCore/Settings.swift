@@ -25,6 +25,8 @@ public struct PullseSettings: Codable, Equatable, Sendable {
     public var trackDeploys = true
     /// How the menu orders its pull requests.
     public var activitySort: ActivitySort = .activity
+    /// How long "Snooze" in the menu hides a pull request or stack.
+    public var snoozeDuration: SnoozeDuration = .day
     /// Notify when such a deploy starts waiting for approval and when it's approved.
     public var notifyDeploys = true
     /// File only. The environments to follow by repository, `owner/name` or bare `name`, in
@@ -73,6 +75,7 @@ public struct PullseSettings: Codable, Equatable, Sendable {
         // An order this version doesn't know (written by a newer one, or mistyped) falls
         // back to the default rather than breaking the file.
         activitySort = (try? c.decodeIfPresent(ActivitySort.self, forKey: .activitySort)) ?? nil ?? d.activitySort
+        snoozeDuration = (try? c.decodeIfPresent(SnoozeDuration.self, forKey: .snoozeDuration)) ?? nil ?? d.snoozeDuration
         deployEnvironments = try c.decodeIfPresent([String: [String]].self, forKey: .deployEnvironments) ?? d.deployEnvironments
         // A hand-edited shortcut that doesn't decode is treated as none, not as a broken file.
         openMenuShortcut = (try? c.decodeIfPresent(HotKey.self, forKey: .openMenuShortcut)) ?? nil

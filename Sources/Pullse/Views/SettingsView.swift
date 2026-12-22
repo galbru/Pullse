@@ -169,6 +169,24 @@ struct SettingsView: View {
             Footnote("Lists every open pull request you authored, with its CI and review status, even when there's no new activity on it. After a merge, keeps the pull request listed while its GitHub Actions deploy goes to an environment with required reviewers: orange until it gets there, red while it waits for approval, green once approved. Pull requests in a stack stay together in every order.")
         }
 
+        Section {
+            Picker("Snooze for", selection: settings.binding(\.snoozeDuration)) {
+                ForEach(SnoozeDuration.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            HStack {
+                let hidden = model.snoozedURLs.count
+                Text(hidden == 0 ? "Nothing snoozed" : hidden == 1 ? "1 pull request snoozed" : "\(hidden) pull requests snoozed")
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button("Show All Again") { model.resetSnoozes() }
+                    .disabled(hidden == 0)
+            }
+        } header: {
+            Text("Snooze")
+        } footer: {
+            Footnote("Right-click a pull request in the menu to snooze it, or its whole stack. It leaves the menu and stops notifying until the time is up, or for good with Forever. Its activity meanwhile is kept and shows when it's back.")
+        }
+
         Section("Notify me about") {
             Toggle("Comments on my pull requests", isOn: settings.binding(\.notifyComments))
             Toggle("Reviews on my pull requests", isOn: settings.binding(\.notifyReviews))

@@ -209,10 +209,16 @@ public enum ActivityGroups {
     /// would be. By `.created` they go newest opened first, a stack where its newest PR
     /// would be, and those whose opening isn't known (saved before Pullse recorded it)
     /// last, by name.
+    ///
+    /// The pull requests in `hiding` (snoozed) are left out, events, open PR and deploys
+    /// alike; the rest of their stack stays together without them.
     public static func build(
         history: [PREvent], open: [OpenPullRequest]?, deploys: [DeployWatch] = [],
-        sort: ActivitySort = .activity
+        sort: ActivitySort = .activity, hiding: Set<String> = []
     ) -> [Group] {
+        let history = history.filter { !hiding.contains($0.prURL) }
+        let open = open?.filter { !hiding.contains($0.url) }
+        let deploys = deploys.filter { !hiding.contains($0.prURL) }
         let openByURL = Dictionary((open ?? []).map { ($0.url, $0) }, uniquingKeysWith: { a, _ in a })
         var order: [String] = []
         var byPR: [String: [PREvent]] = [:]

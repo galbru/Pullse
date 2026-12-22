@@ -83,6 +83,10 @@ Two targets. `PullseCore` has no AppKit or SwiftUI and holds all the logic under
    event (or, with none, its newest opened PR). `activitySort` can order them by name or
    by when they were opened instead; for PRs that aren't open the opening date comes from
    `PREvent.prCreatedAt` / `DeployWatch.prCreatedAt`, nil in state saved by earlier versions.
+   Snoozed PRs (`PersistedState.snoozes`, `Snooze.swift`, saved by URL, so snoozing a stack
+   snoozes the PRs it had then) are passed to `build` as `hiding`. Their events are still
+   recorded but not notified and stay unread; each poll prunes snoozes that ended or whose
+   PR is no longer open, in the history or followed.
 6. With `trackDeploys` on, `AppModel.fetchDeploys`, running alongside step 2, asks
    `GitHubClient.deploys` for my PRs merged in the last day and, for each repository with
    something unsettled, its environments and newest deployments (one request per

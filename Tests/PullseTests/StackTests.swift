@@ -149,3 +149,19 @@ func aStackStaysTogetherInEveryOrder(sort: ActivitySort, expected: [String]) thr
     let stacked = groups.map(\.stackedWithPrevious)
     #expect(stacked.filter { $0 }.count == 2)
 }
+
+// MARK: - Snoozing
+
+@Test func aSnoozedPullRequestLeavesTheRestOfItsStackTogether() throws {
+    let prs = try open([
+        pr(number: 1),
+        pr(number: 2, base: "branch-1"),
+        pr(number: 3, base: "branch-2"),
+        pr(number: 7),
+    ])
+    let groups = ActivityGroups.build(
+        history: [], open: prs, sort: .name, hiding: ["https://github.com/acme/api/pull/2"]
+    )
+    #expect(groups.map(\.label) == ["api#1", "api#3", "api#7"])
+    #expect(groups.map(\.stackedWithNext) == [true, false, false])
+}

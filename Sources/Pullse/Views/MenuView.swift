@@ -45,6 +45,7 @@ struct MenuView: View {
                                     model.open(group)
                                 }
                                 .id(heading)
+                                .contextMenu { snoozeItems(group, in: groups) }
                                 .background(DeployTint.color(group.deployPhase))
                                 .modifier(StackLine(
                                     group: group, joinsAbove: group.stackedWithPrevious, joinsBelow: true, inset: 10
@@ -57,6 +58,8 @@ struct MenuView: View {
                                         .padding(.leading, 36)
                                         .padding(.vertical, 4)
                                         .frame(maxWidth: .infinity, alignment: .leading)
+                                        .contentShape(Rectangle())
+                                        .contextMenu { snoozeItems(group, in: groups) }
                                         .background(DeployTint.color(group.deployPhase))
                                         .modifier(StackLine(
                                             group: group, joinsAbove: true, joinsBelow: group.stackedWithNext, inset: 4
@@ -70,6 +73,7 @@ struct MenuView: View {
                                         model.open(event)
                                     }
                                     .id(row)
+                                    .contextMenu { snoozeItems(group, in: groups) }
                                     .background(DeployTint.color(group.deployPhase))
                                     .modifier(StackLine(
                                         group: group, joinsAbove: true,
@@ -233,6 +237,23 @@ struct MenuView: View {
         }
     }
 
+    /// A group's right-click menu: snooze (or, set to forever, hide) its pull request, or
+    /// every PR of its stack shown in the menu. How long is set in Settings.
+    @ViewBuilder private func snoozeItems(_ group: ActivityGroups.Group, in groups: [ActivityGroups.Group]) -> some View {
+        let duration = model.settings.current.snoozeDuration
+        let suffix = duration == .forever ? "" : " for \(duration.title)"
+        let verb = duration == .forever ? "Hide" : "Snooze"
+        Button("\(verb) \(group.label)\(suffix)") { model.snooze([group.prURL]) }
+        if let bottom = group.open?.stack?.bottom {
+            let stack = groups.filter { $0.open?.stack?.bottom == bottom }
+            if stack.count > 1 {
+                Button("\(verb) the stack (\(stack.count) pull requests)\(suffix)") {
+                    model.snooze(stack.map(\.prURL))
+                }
+            }
+        }
+    }
+
     private func showSettings() {
         NSApp.activate(ignoringOtherApps: true)
         openSettings()
@@ -244,7 +265,8 @@ struct MenuView: View {
             history: model.history,
             open: model.settings.current.showOpenPullRequests ? model.openPRs : nil,
             deploys: model.deploys,
-            sort: model.settings.current.activitySort
+            sort: model.settings.current.activitySort,
+            hiding: model.snoozedURLs
         )
     }
 }
@@ -490,6 +512,7 @@ private struct GroupHeader: View {
         lines += group.deploys.map(\.summary)
         lines.append(group.deployRun == nil ? "Open the pull request"
             : group.deployPhase == .waiting ? "Open the workflow run to approve it" : "Open the workflow run")
+        lines.append("Right-click to snooze")
         return lines.joined(separator: "\n")
     }
 }
