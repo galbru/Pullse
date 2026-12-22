@@ -300,6 +300,9 @@ public struct PREvent: Codable, Sendable, Identifiable, Hashable {
     public let number: Int
     public let prTitle: String
     public let prURL: String
+    /// When the pull request was opened, for ordering the menu by it. Nil for events
+    /// saved before it was recorded, and for the test notification.
+    public let prCreatedAt: Date?
     public let author: String?
     /// "alice commented", "approved", "CI failed: lint, test"
     public let headline: String
@@ -316,7 +319,8 @@ public struct PREvent: Codable, Sendable, Identifiable, Hashable {
     public init(
         id: String, kind: Kind, repo: String, number: Int, prTitle: String, prURL: String,
         author: String?, headline: String, snippet: String, url: String, date: Date,
-        condition: PRCondition? = nil, isNegative: Bool = false, isUnread: Bool = true
+        condition: PRCondition? = nil, isNegative: Bool = false, isUnread: Bool = true,
+        prCreatedAt: Date? = nil
     ) {
         self.id = id
         self.kind = kind
@@ -324,6 +328,7 @@ public struct PREvent: Codable, Sendable, Identifiable, Hashable {
         self.number = number
         self.prTitle = prTitle
         self.prURL = prURL
+        self.prCreatedAt = prCreatedAt
         self.author = author
         self.headline = headline
         self.snippet = snippet

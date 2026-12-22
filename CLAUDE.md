@@ -80,7 +80,9 @@ Two targets. `PullseCore` has no AppKit or SwiftUI and holds all the logic under
    activity after the active groups. `Stacks.assign` finds stacks among them (a PR whose
    base branch is another open PR's head in the same repo, forks excluded) before any are
    hidden, and `build` keeps a stack's PRs together, bottom first, placed by its newest
-   event (or, with none, its newest opened PR).
+   event (or, with none, its newest opened PR). `activitySort` can order them by name or
+   by when they were opened instead; for PRs that aren't open the opening date comes from
+   `PREvent.prCreatedAt` / `DeployWatch.prCreatedAt`, nil in state saved by earlier versions.
 6. With `trackDeploys` on, `AppModel.fetchDeploys`, running alongside step 2, asks
    `GitHubClient.deploys` for my PRs merged in the last day and, for each repository with
    something unsettled, its environments and newest deployments (one request per

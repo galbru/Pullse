@@ -198,14 +198,20 @@ public enum ActivityGroups {
         }
     }
 
-    /// Groups with events come first, ordered by their newest event. With `open` given
-    /// (nil when the setting is off), open PRs with no events follow, newest opened first.
-    /// The PRs of one stack stay together, bottom first: where its newest event puts it
-    /// when any of them has one, else where its newest opened PR would be. Merged PRs whose
-    /// deploy is followed come between the two when they have no events, latest change
-    /// first.
+    /// By `.activity` (the default), groups with events come first, ordered by their newest
+    /// event. With `open` given (nil when the setting is off), open PRs with no events
+    /// follow, newest opened first. The PRs of one stack stay together, bottom first: where
+    /// its newest event puts it when any of them has one, else where its newest opened PR
+    /// would be. Merged PRs whose deploy is followed come between the two when they have no
+    /// events, latest change first.
+    ///
+    /// By `.name` the groups go by repository, then number, a stack where its bottom PR
+    /// would be. By `.created` they go newest opened first, a stack where its newest PR
+    /// would be, and those whose opening isn't known (saved before Pullse recorded it)
+    /// last, by name.
     public static func build(
-        history: [PREvent], open: [OpenPullRequest]?, deploys: [DeployWatch] = []
+        history: [PREvent], open: [OpenPullRequest]?, deploys: [DeployWatch] = [],
+        sort: ActivitySort = .activity
     ) -> [Group] {
         let openByURL = Dictionary((open ?? []).map { ($0.url, $0) }, uniquingKeysWith: { a, _ in a })
         var order: [String] = []
@@ -228,21 +234,54 @@ public enum ActivityGroups {
             stackOf[url] = key
             members[key, default: []].append(url)
         }
-        // Stacks with activity, in the order of their newest event.
-        var stackOrder: [String] = []
-        for url in order where !stackOrder.contains(stackOf[url]!) { stackOrder.append(stackOf[url]!) }
-        let quiet = members.keys.filter { !stackOrder.contains($0) }
-            .map { members[$0]!.compactMap { openByURL[$0] } }
-            .sorted { newest($0) > newest($1) }
-            .compactMap { $0.first.map { stackOf[$0.url]! } }
-        stackOrder += quiet
-
-        var groups: [Group] = []
-        for key in stackOrder {
-            let urls = members[key]!.sorted { a, b in
+        // Each stack's PRs, bottom first.
+        for (key, urls) in members {
+            members[key] = urls.sorted { a, b in
                 let (pa, pb) = (openByURL[a], openByURL[b])
                 return (pa?.stack?.depth ?? 0, pa?.number ?? 0, a) < (pb?.stack?.depth ?? 0, pb?.number ?? 0, b)
             }
+        }
+
+        var stackOrder: [String] = []
+        switch sort {
+        case .activity:
+            // Stacks with activity, in the order of their newest event.
+            for url in order where !stackOrder.contains(stackOf[url]!) { stackOrder.append(stackOf[url]!) }
+            let quiet = members.keys.filter { !stackOrder.contains($0) }
+                .map { members[$0]!.compactMap { openByURL[$0] } }
+                .sorted { newest($0) > newest($1) }
+                .compactMap { $0.first.map { stackOf[$0.url]! } }
+            stackOrder += quiet
+        case .name, .created:
+            // What's known of each PR, whichever of the open list, its events and its
+            // followed deploys it appears in.
+            func about(_ url: String) -> (name: Name, created: Date?) {
+                if let pr = openByURL[url] { return (Name(repo: pr.repo, number: pr.number, url: url), pr.createdAt) }
+                if let events = byPR[url], let first = events.first {
+                    return (Name(repo: first.repo, number: first.number, url: url),
+                            events.lazy.compactMap(\.prCreatedAt).first)
+                }
+                let followed = deploysByPR[url]!
+                return (Name(repo: followed[0].repo, number: followed[0].number, url: url),
+                        followed.lazy.compactMap(\.prCreatedAt).first)
+            }
+            let keys = members.keys.map { key in
+                let known = members[key]!.map(about)
+                return (key: key, name: known[0].name, created: known.compactMap(\.created).max())
+            }
+            stackOrder = keys.sorted { a, b in
+                if sort == .created, a.created != b.created {
+                    guard let ca = a.created else { return false }
+                    guard let cb = b.created else { return true }
+                    return ca > cb
+                }
+                return a.name < b.name
+            }.map(\.key)
+        }
+
+        var groups: [Group] = []
+        for key in stackOrder {
+            let urls = members[key]!
             for (index, url) in urls.enumerated() {
                 let events = byPR[url] ?? []
                 let pr = openByURL[url]
@@ -258,6 +297,24 @@ public enum ActivityGroups {
             }
         }
         return groups
+    }
+
+    /// A pull request's place by name: repository (as the menu shows it, without the
+    /// owner), then number, then URL to keep the order stable.
+    private struct Name: Comparable {
+        let repo: String
+        let number: Int
+        let url: String
+
+        init(repo: String, number: Int, url: String) {
+            self.repo = (repo.split(separator: "/").last.map(String.init) ?? repo).lowercased()
+            self.number = number
+            self.url = url
+        }
+
+        static func < (a: Name, b: Name) -> Bool {
+            (a.repo, a.number, a.url) < (b.repo, b.number, b.url)
+        }
     }
 
     private static func latest(_ deploys: [DeployWatch], _ url: String) -> (Date, String) {

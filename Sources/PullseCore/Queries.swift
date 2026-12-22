@@ -88,7 +88,7 @@ enum Queries {
       viewer {
         pullRequests(states: MERGED, first: 30, orderBy: {field: UPDATED_AT, direction: DESC}) {
           nodes {
-            id number title url mergedAt
+            id number title url mergedAt createdAt
             repository { nameWithOwner }
             mergeCommit {
               oid committedDate

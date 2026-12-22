@@ -158,10 +158,15 @@ struct SettingsView: View {
         Section {
             Toggle("Show open pull requests in the menu", isOn: settings.binding(\.showOpenPullRequests))
             Toggle("Follow deploys that need approval", isOn: settings.binding(\.trackDeploys))
+            Picker("Order", selection: settings.binding(\.activitySort)) {
+                Text("Recent activity").tag(ActivitySort.activity)
+                Text("Repository and number").tag(ActivitySort.name)
+                Text("Newest opened").tag(ActivitySort.created)
+            }
         } header: {
             Text("Menu")
         } footer: {
-            Footnote("Lists every open pull request you authored, with its CI and review status, even when there's no new activity on it. After a merge, keeps the pull request listed while its GitHub Actions deploy goes to an environment with required reviewers: orange until it gets there, red while it waits for approval, green once approved.")
+            Footnote("Lists every open pull request you authored, with its CI and review status, even when there's no new activity on it. After a merge, keeps the pull request listed while its GitHub Actions deploy goes to an environment with required reviewers: orange until it gets there, red while it waits for approval, green once approved. Pull requests in a stack stay together in every order.")
         }
 
         Section("Notify me about") {

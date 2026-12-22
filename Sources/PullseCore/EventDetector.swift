@@ -237,7 +237,7 @@ public enum EventDetector {
                         kind: .condition, repo: pr.repository.nameWithOwner, number: pr.number,
                         prTitle: pr.title, prURL: pr.url, author: nil, headline: rule.headline,
                         snippet: rule.detail(pr), url: pr.url, date: now, condition: rule.condition,
-                        isNegative: rule.tint == .negative
+                        isNegative: rule.tint == .negative, prCreatedAt: pr.createdAt
                     ))
                 }
             }
@@ -279,7 +279,8 @@ public enum EventDetector {
         PREvent(
             id: id, kind: kind, repo: pr.repository.nameWithOwner, number: pr.number,
             prTitle: pr.title, prURL: pr.url, author: author?.login, headline: headline,
-            snippet: TextCleaner.clean(body ?? ""), url: url, date: date, isNegative: isNegative
+            snippet: TextCleaner.clean(body ?? ""), url: url, date: date, isNegative: isNegative,
+            prCreatedAt: pr.createdAt
         )
     }
 
@@ -304,7 +305,7 @@ public enum EventDetector {
             number: pr.number, prTitle: pr.title, prURL: pr.url, author: nil,
             headline: "CI \(verb): \(shown)\(more)", snippet: snippet,
             url: (checks.count == 1 ? checks[0].link : nil) ?? "\(pr.url)/checks",
-            date: latest, isNegative: negative
+            date: latest, isNegative: negative, prCreatedAt: pr.createdAt
         )
     }
 }

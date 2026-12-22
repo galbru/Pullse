@@ -6,11 +6,14 @@ private func openPR(_ fields: [String: Any]) throws -> OpenPullRequest {
     OpenPullRequest(try #require(try snapshot(mine: [fields]).myPullRequests.first))
 }
 
-private func event(_ id: String, repo: String = "acme/api", number: Int = 1, at date: Date) -> PREvent {
+private func event(
+    _ id: String, repo: String = "acme/api", number: Int = 1, at date: Date, opened: Date? = nil
+) -> PREvent {
     PREvent(
         id: id, kind: .comment, repo: repo, number: number, prTitle: "A change",
         prURL: "https://github.com/\(repo)/pull/\(number)", author: "alice",
-        headline: "alice commented", snippet: "", url: "https://github.com/c/\(id)", date: date
+        headline: "alice commented", snippet: "", url: "https://github.com/c/\(id)", date: date,
+        prCreatedAt: opened
     )
 }
 
@@ -212,4 +215,44 @@ func reviewDecisionBecomesTheReviewChip(decision: String, expected: OpenPullRequ
     for _ in 0..<10 {
         #expect(ActivityGroups.build(history: [], open: open.shuffled()).map(\.label) == first)
     }
+}
+
+// MARK: - Other orders
+
+private let day: TimeInterval = 86_400
+
+@Test func byNameTheyGoByRepositoryThenNumber() throws {
+    let quiet = try openPR(pr(repo: "acme/api", number: 40))
+    let history = [
+        event("w", repo: "acme/web", number: 3, at: now),
+        event("m", repo: "acme/Docs", number: 9, at: t0),
+        event("a", repo: "acme/api", number: 12, at: t0.addingTimeInterval(-60)),
+    ]
+    let groups = ActivityGroups.build(history: history, open: [quiet], sort: .name)
+    #expect(groups.map(\.label) == ["api#12", "api#40", "Docs#9", "web#3"])
+    #expect(groups.map(\.events.count) == [1, 0, 1, 1])
+}
+
+@Test func byCreationTheNewestOpenedComeFirstAndTheUnknownLast() throws {
+    let quiet = try openPR(pr(number: 2, createdAt: t0.addingTimeInterval(-2 * day)))
+    let history = [
+        event("old", number: 1, at: now, opened: t0.addingTimeInterval(-9 * day)),
+        event("unknown", repo: "acme/web", number: 7, at: now),
+        event("new", number: 3, at: t0, opened: t0.addingTimeInterval(-1 * day)),
+    ]
+    let groups = ActivityGroups.build(history: history, open: [quiet], sort: .created)
+    #expect(groups.map(\.label) == ["api#3", "api#2", "api#1", "web#7"])
+}
+
+@Test func aFollowedDeployIsPlacedByItsPullRequest() {
+    let watch = DeployWatch(
+        repo: "acme/api", number: 5, title: "Merged", prURL: "https://github.com/acme/api/pull/5",
+        environment: "production", commit: "c5", commitDate: t0, mergedAt: t0, phase: .waiting,
+        changedAt: now, prCreatedAt: t0.addingTimeInterval(-1 * day)
+    )
+    let history = [event("a", number: 9, at: now, opened: t0.addingTimeInterval(-3 * day))]
+    #expect(ActivityGroups.build(history: history, open: nil, deploys: [watch], sort: .created)
+        .map(\.label) == ["api#5", "api#9"])
+    #expect(ActivityGroups.build(history: history, open: nil, deploys: [watch], sort: .name)
+        .map(\.label) == ["api#5", "api#9"])
 }

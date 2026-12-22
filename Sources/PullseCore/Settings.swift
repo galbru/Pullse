@@ -23,6 +23,8 @@ public struct PullseSettings: Codable, Equatable, Sendable {
     /// that needs approval is on its way: orange until the deploy reaches it, red while it
     /// waits for approval, green once approved.
     public var trackDeploys = true
+    /// How the menu orders its pull requests.
+    public var activitySort: ActivitySort = .activity
     /// Notify when such a deploy starts waiting for approval and when it's approved.
     public var notifyDeploys = true
     /// File only. The environments to follow by repository, `owner/name` or bare `name`, in
@@ -68,6 +70,9 @@ public struct PullseSettings: Codable, Equatable, Sendable {
         showOpenPullRequests = try c.decodeIfPresent(Bool.self, forKey: .showOpenPullRequests) ?? d.showOpenPullRequests
         trackDeploys = try c.decodeIfPresent(Bool.self, forKey: .trackDeploys) ?? d.trackDeploys
         notifyDeploys = try c.decodeIfPresent(Bool.self, forKey: .notifyDeploys) ?? d.notifyDeploys
+        // An order this version doesn't know (written by a newer one, or mistyped) falls
+        // back to the default rather than breaking the file.
+        activitySort = (try? c.decodeIfPresent(ActivitySort.self, forKey: .activitySort)) ?? nil ?? d.activitySort
         deployEnvironments = try c.decodeIfPresent([String: [String]].self, forKey: .deployEnvironments) ?? d.deployEnvironments
         // A hand-edited shortcut that doesn't decode is treated as none, not as a broken file.
         openMenuShortcut = (try? c.decodeIfPresent(HotKey.self, forKey: .openMenuShortcut)) ?? nil
@@ -114,6 +119,17 @@ public struct PullseSettings: Codable, Equatable, Sendable {
         )
         return s
     }
+}
+
+/// How the menu orders its pull requests. A stack's PRs stay together, bottom first, in
+/// every order.
+public enum ActivitySort: String, Codable, Sendable, CaseIterable {
+    /// Newest activity first; open PRs with none after, newest opened first.
+    case activity
+    /// By repository, then number: `api#12`, `api#40`, `web#3`.
+    case name
+    /// Newest opened first.
+    case created
 }
 
 public enum SettingsFileError: LocalizedError, Sendable {

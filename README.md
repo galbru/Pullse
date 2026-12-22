@@ -22,7 +22,9 @@ grouped by PR. It also lists every open PR you authored, with its CI and review 
 even when nothing new has happened on it; turn off **Show open pull requests in the menu**
 (Settings → Notifications) to list only activity. Stacked PRs, each based on the branch
 of the one before it, show their place in the stack ("2/3") and are listed together. A PR
-with review conversations nobody has resolved yet shows how many, in an orange chip.
+with review conversations nobody has resolved yet shows how many, in an orange chip. The
+menu lists the most recent activity first; **Order** in the same section lists PRs by
+repository and number, or newest opened first, instead.
 
 After a merge, a PR stays in the menu while its deploy heads for an environment that needs
 approval: orange until the workflow reaches it, red while the deploy waits for someone to
