@@ -93,7 +93,7 @@ enum Demo {
         let tabs = SettingsTab.allCases
         var frames: [Frame] = []
         for (current, next) in zip(tabs, tabs.dropFirst() + [tabs[0]]) {
-            frames.append(Frame(view: try window(current, cursor: row(current)), delay: current == .notifications ? 3.2 : 2.2))
+            frames.append(Frame(view: try window(current, cursor: row(current)), delay: current == .menu || current == .notifications ? 3.2 : 2.2))
             for point in path(from: row(current), to: row(next), steps: 3) {
                 frames.append(Frame(view: try window(current, cursor: point), delay: 0.06))
             }

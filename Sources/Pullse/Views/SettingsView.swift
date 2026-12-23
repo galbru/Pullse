@@ -4,13 +4,14 @@ import ServiceManagement
 import SwiftUI
 
 enum SettingsTab: String, CaseIterable, Identifiable {
-    case github, notifications, updates, app
+    case github, menu, notifications, updates, app
 
     var id: Self { self }
 
     var title: String {
         switch self {
         case .github: return "GitHub"
+        case .menu: return "Menu"
         case .notifications: return "Notifications"
         case .updates: return "Updates"
         case .app: return "App"
@@ -20,6 +21,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     var icon: String {
         switch self {
         case .github: return "person.crop.circle"
+        case .menu: return "menubar.rectangle"
         case .notifications: return "bell.badge"
         case .updates: return "arrow.down.circle"
         case .app: return "gearshape"
@@ -51,6 +53,14 @@ struct SettingsView: View {
     }
 
     private var settings: SettingsModel { model.settings }
+
+    /// One height for every page, so the window doesn't jump when the sidebar switches pages:
+    /// enough for the tallest page (Menu) with a little room, and never taller than the
+    /// screen below the menu bar and above the Dock, less the title bar. Past it a page
+    /// scrolls. Raise it when a page outgrows it.
+    private static var formHeight: CGFloat {
+        min(460, max(300, (NSScreen.main?.visibleFrame.height ?? 800) - 60))
+    }
     private var updater: Updater { model.updater }
 
     var body: some View {
@@ -68,10 +78,10 @@ struct SettingsView: View {
                 }
                 Form { page }
                     .formStyle(.grouped)
+                    .frame(height: Self.formHeight)
             }
             .frame(width: 460)
         }
-        .frame(minHeight: 300)
         .fixedSize(horizontal: false, vertical: true)
         .onAppear {
             Task { await model.refreshNotificationStatus() }
@@ -102,6 +112,7 @@ struct SettingsView: View {
     @ViewBuilder private var page: some View {
         switch tab.wrappedValue {
         case .github: githubPage
+        case .menu: menuPage
         case .notifications: notificationsPage
         case .updates: updatesPage
         case .app: appPage
@@ -137,6 +148,71 @@ struct SettingsView: View {
                 Footnote("Pullse signs in with your GitHub CLI login (gh auth login) and only reads from GitHub.")
             }
         }
+
+        // Which pull requests Pullse looks at, for the menu and notifications alike.
+        Section {
+            Toggle(isOn: settings.binding(\.includeBots)) {
+                Text("Include bots")
+                Text("Accounts like github-actions or dependabot")
+            }
+            Toggle(isOn: settings.binding(\.ignoreDrafts)) {
+                Text("Ignore draft pull requests")
+                Text("Your drafts stay quiet and off the menu until marked ready")
+            }
+            TextField(text: mutedText.projectedValue, prompt: Text("sandbox, your-org/legacy-app")) {
+                Text("Muted repositories")
+                Text("Comma separated, as name or owner/name")
+            }
+            .onSubmit(applyText)
+        } header: {
+            Text("Filters")
+        }
+    }
+
+    // MARK: - Menu
+
+    @ViewBuilder private var menuPage: some View {
+        Section {
+            Toggle(isOn: settings.binding(\.showOpenPullRequests)) {
+                Text("Show open pull requests")
+                Text("Every open pull request you authored, with its CI and review status, even with no new activity")
+            }
+            Picker(selection: settings.binding(\.activitySort)) {
+                Text("Recent activity").tag(ActivitySort.activity)
+                Text("Repository and number").tag(ActivitySort.name)
+                Text("Newest opened").tag(ActivitySort.created)
+            } label: {
+                Text("Order")
+                Text("A stack's pull requests stay together")
+            }
+            Toggle(isOn: settings.binding(\.trackDeploys)) {
+                Text("Follow deploys that need approval")
+                Text("After a merge: orange until the deploy reaches its environment, red while it waits for approval, green once approved")
+            }
+        } header: {
+            Text("Menu")
+        }
+
+        Section {
+            Picker(selection: settings.binding(\.snoozeDuration)) {
+                ForEach(SnoozeDuration.allCases, id: \.self) { Text($0.title).tag($0) }
+            } label: {
+                Text("Snooze for")
+                Text("Right-click a pull request in the menu to snooze it, or its stack")
+            }
+            HStack {
+                let hidden = model.snoozedURLs.count
+                Text(hidden == 0 ? "Nothing snoozed" : hidden == 1 ? "1 pull request snoozed" : "\(hidden) pull requests snoozed")
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button("Show All Again") { model.resetSnoozes() }
+                    .disabled(hidden == 0)
+            }
+        } header: {
+            Text("Snooze")
+        } footer: {
+            Footnote("A snoozed pull request leaves the menu and doesn't notify. Its activity meanwhile shows when it's back.")
+        }
     }
 
     // MARK: - Notifications
@@ -155,67 +231,31 @@ struct SettingsView: View {
             }
         }
 
-        Section {
-            Toggle("Show open pull requests in the menu", isOn: settings.binding(\.showOpenPullRequests))
-            Toggle("Follow deploys that need approval", isOn: settings.binding(\.trackDeploys))
-            Picker("Order", selection: settings.binding(\.activitySort)) {
-                Text("Recent activity").tag(ActivitySort.activity)
-                Text("Repository and number").tag(ActivitySort.name)
-                Text("Newest opened").tag(ActivitySort.created)
-            }
-        } header: {
-            Text("Menu")
-        } footer: {
-            Footnote("Lists every open pull request you authored, with its CI and review status, even when there's no new activity on it. After a merge, keeps the pull request listed while its GitHub Actions deploy goes to an environment with required reviewers: orange until it gets there, red while it waits for approval, green once approved. Pull requests in a stack stay together in every order.")
-        }
-
-        Section {
-            Picker("Snooze for", selection: settings.binding(\.snoozeDuration)) {
-                ForEach(SnoozeDuration.allCases, id: \.self) { Text($0.title).tag($0) }
-            }
-            HStack {
-                let hidden = model.snoozedURLs.count
-                Text(hidden == 0 ? "Nothing snoozed" : hidden == 1 ? "1 pull request snoozed" : "\(hidden) pull requests snoozed")
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Button("Show All Again") { model.resetSnoozes() }
-                    .disabled(hidden == 0)
-            }
-        } header: {
-            Text("Snooze")
-        } footer: {
-            Footnote("Right-click a pull request in the menu to snooze it, or its whole stack. It leaves the menu and stops notifying until the time is up, or for good with Forever. Its activity meanwhile is kept and shows when it's back.")
-        }
-
         Section("Notify me about") {
             Toggle("Comments on my pull requests", isOn: settings.binding(\.notifyComments))
             Toggle("Reviews on my pull requests", isOn: settings.binding(\.notifyReviews))
             Toggle("CI results on my pull requests", isOn: settings.binding(\.notifyCI))
-            Picker("CI results", selection: settings.binding(\.ciResults)) {
-                Text("Failures only").tag(DetectorSettings.CIMode.failuresOnly)
-                Text("Failures, passes and cancellations").tag(DetectorSettings.CIMode.all)
+            // Only matters while CI results notify.
+            if settings.current.notifyCI {
+                Picker("Which results", selection: settings.binding(\.ciResults)) {
+                    Text("Failures only").tag(DetectorSettings.CIMode.failuresOnly)
+                    Text("Failures, passes and cancellations").tag(DetectorSettings.CIMode.all)
+                }
+                .padding(.leading, 16)
             }
-            .disabled(!settings.current.notifyCI)
             Toggle("@mentions in other people's pull requests", isOn: settings.binding(\.notifyMentions))
-            Toggle("Deploys waiting for approval, and approved", isOn: settings.binding(\.notifyDeploys))
-                .disabled(!settings.current.trackDeploys)
+            Toggle(isOn: settings.binding(\.notifyDeploys)) {
+                Text("Deploys waiting for approval, and approved")
+                if !settings.current.trackDeploys {
+                    Text("Turn on Follow deploys in Menu first")
+                }
+            }
+            .disabled(!settings.current.trackDeploys)
             ForEach(PRCondition.allCases, id: \.self) { condition in
                 if let rule = PRConditions.rule(for: condition) {
                     Toggle(rule.title, isOn: settings.binding(condition))
                 }
             }
-        }
-
-        Section {
-            Toggle("Include bots", isOn: settings.binding(\.includeBots))
-            Toggle("Ignore draft pull requests", isOn: settings.binding(\.ignoreDrafts))
-            TextField("Muted repositories", text: mutedText.projectedValue,
-                      prompt: Text("sandbox, your-org/legacy-app"))
-                .onSubmit(applyText)
-        } header: {
-            Text("Filters")
-        } footer: {
-            Footnote("Bots are accounts like github-actions or dependabot. Your drafts, when ignored, stay quiet and off the menu until marked ready. Muted repositories are comma separated, as a name or owner/name.")
         }
 
         Section {
