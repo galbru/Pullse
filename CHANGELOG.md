@@ -8,6 +8,8 @@ Added, Changed, Deprecated or Removed is a minor, and Breaking is a major.
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-23
+
 ### Added
 - Snooze a pull request, or its whole stack, from the menu (right-click): it leaves the
   menu and stops notifying for 1 hour, 12 hours, 1 day, 3 days, 1 week, or for good, as
