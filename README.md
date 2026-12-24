@@ -19,14 +19,14 @@ You can turn each of these on or off, and bots (github-actions, Terraform plan b
 dependabot, …) are muted by default. Clicking a notification opens the comment, review or
 check. The menu bar icon shows an unread count, and its popover lists recent activity
 grouped by PR. It also lists every open PR you authored, with its CI and review status,
-even when nothing new has happened on it; turn off **Show open pull requests in the menu**
-(Settings → Notifications) to list only activity. Stacked PRs, each based on the branch
+even when nothing new has happened on it; turn off **Show open pull requests**
+(Settings → Menu) to list only activity. Stacked PRs, each based on the branch
 of the one before it, show their place in the stack ("2/3") and are listed together. A PR
 with review conversations nobody has resolved yet shows how many, in an orange chip. The
 menu lists the most recent activity first; **Order** in the same section lists PRs by
 repository and number, or newest opened first, instead. Right-click a PR to snooze it,
 or its whole stack: it leaves the menu and stops notifying for the time set under
-**Snooze** in Settings (1 hour to 1 week, or forever), and **Show All Again** brings every
+**Snooze** in Settings → Menu (1 hour to 1 week, or forever), and **Show All Again** brings every
 snoozed PR back.
 
 After a merge, a PR stays in the menu while its deploy heads for an environment that needs
@@ -59,7 +59,7 @@ grouped by pull request. Clicking a notification or a row opens it on GitHub.
 often to check, which events notify and which to filter out, updates, and startup.
 
 <p align="center">
-  <img src="docs/demo/demo-settings.gif" width="700" alt="A tour of the Settings tabs: GitHub, Notifications, Updates and App">
+  <img src="docs/demo/demo-settings.gif" width="700" alt="A tour of the Settings tabs: GitHub, Menu, Notifications, Updates and App">
 </p>
 
 **Updates install themselves.** When a new release is out, the icon gets an arrow and the
@@ -155,12 +155,14 @@ on the GitHub tab, and turn on "Launch at login" on the App tab if you want it. 
 
 ## Settings
 
-The Settings window has a tab for each area, listed down the left side:
+The Settings window has a tab for each area, listed down the left side, and keeps one
+size on every tab. On a screen too short for it, the page scrolls inside the window.
 
 | Tab | What's on it |
 | --- | --- |
-| **GitHub** | the organization to watch, how often to check, and the result of the last check |
-| **Notifications** | which events notify, the CI results mode, filters (bots, muted repositories), and a test notification. A warning appears here when macOS isn't showing Pullse's notifications |
+| **GitHub** | the organization to watch, how often to check, the result of the last check, and the filters that decide which pull requests Pullse looks at (bots, drafts, muted repositories) |
+| **Menu** | whether open pull requests are listed, their order, following deploys, and how long Snooze lasts, with **Show All Again** |
+| **Notifications** | which events notify, the CI results mode, and a test notification. A warning appears here when macOS isn't showing Pullse's notifications |
 | **Updates** | the running version, Check now, and the automatic update toggles |
 | **App** | Launch at login, and where the settings file lives |
 

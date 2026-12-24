@@ -8,6 +8,14 @@ Added, Changed, Deprecated or Removed is a minor, and Breaking is a major.
 
 ## [Unreleased]
 
+### Changed
+- Settings has a new **Menu** tab, so no page is long: what the menu lists, its order and
+  Snooze moved there from Notifications, and the filters (bots, drafts, muted
+  repositories) moved to GitHub. Settings explain themselves in a line under each, the
+  CI results choice shows only while CI results notify, and every tab has the same
+  height, so the window no longer changes size as you switch tabs. On a screen too
+  short for it, the page scrolls instead of running under the Dock.
+
 ## [0.19.0] - 2026-12-23
 
 ### Added
