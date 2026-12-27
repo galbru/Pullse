@@ -11,6 +11,9 @@ public struct PersistedState: Codable, Sendable {
     public var deploys: [DeployWatch] = []
     /// Pull requests snoozed or hidden from the menu (`Snooze.swift`).
     public var snoozes: [Snooze] = []
+    /// The pull requests of the stacks the menu shows collapsed to one row. Kept by PR
+    /// rather than by bottom PR, so a stack stays collapsed when its bottom merges.
+    public var collapsedStacks: [String] = []
 
     public static let historyLimit = 100
 
@@ -24,6 +27,34 @@ public struct PersistedState: Codable, Sendable {
         lastRunVersion = try c.decodeIfPresent(String.self, forKey: .lastRunVersion)
         deploys = try c.decodeIfPresent([DeployWatch].self, forKey: .deploys) ?? []
         snoozes = try c.decodeIfPresent([Snooze].self, forKey: .snoozes) ?? []
+        collapsedStacks = try c.decodeIfPresent([String].self, forKey: .collapsedStacks) ?? []
+    }
+
+    /// Collapses or expands the stack of these pull requests. `open` (with `Stacks.assign`
+    /// run) adds the stack's PRs the menu doesn't list, such as an ignored draft: left
+    /// behind, one would collapse the stack again on the next poll.
+    public mutating func setStack(_ urls: [String], collapsed: Bool, open: [OpenPullRequest] = []) {
+        let bottoms = Set(open.filter { urls.contains($0.url) }.compactMap(\.stack?.bottom))
+        let urls = Set(urls).union(open.filter { $0.stack.map { bottoms.contains($0.bottom) } ?? false }.map(\.url))
+        collapsedStacks.removeAll { urls.contains($0) }
+        if collapsed { collapsedStacks += urls.sorted() }
+    }
+
+    /// Brings the collapsed stacks up to date with the open PRs (with `Stacks.assign`
+    /// run): a stack with any PR collapsed is collapsed whole, so a PR opened on top of it
+    /// joins it folded, and PRs no longer in a stack (merged, closed, or the stack is down
+    /// to one) are forgotten. True when anything changed.
+    @discardableResult
+    public mutating func updateCollapsedStacks(open: [OpenPullRequest]) -> Bool {
+        let collapsed = Set(collapsedStacks)
+        let stacks = Dictionary(grouping: open.filter { $0.stack != nil }, by: { $0.stack!.bottom })
+        let updated = stacks.values
+            .filter { $0.contains { collapsed.contains($0.url) } }
+            .flatMap { $0.map(\.url) }
+            .sorted()
+        guard updated != collapsedStacks else { return false }
+        collapsedStacks = updated
+        return true
     }
 
     public mutating func record(_ events: [PREvent]) {

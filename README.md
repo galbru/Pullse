@@ -27,7 +27,8 @@ menu lists the most recent activity first; **Order** in the same section lists P
 repository and number, or newest opened first, instead. Right-click a PR to snooze it,
 or its whole stack: it leaves the menu and stops notifying for the time set under
 **Snooze** in Settings → Menu (1 hour to 1 week, or forever), and **Show All Again** brings every
-snoozed PR back.
+snoozed PR back. **Collapse the stack** in the same menu folds a stack into one row with
+its CI, reviews and new activity taken together; click the row to expand it again.
 
 After a merge, a PR stays in the menu while its deploy heads for an environment that needs
 approval: orange until the workflow reaches it, red while the deploy waits for someone to

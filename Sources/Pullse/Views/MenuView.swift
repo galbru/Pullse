@@ -36,49 +36,62 @@ struct MenuView: View {
             } else {
                 ScrollViewReader { scroller in
                     ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 0) {
+                        // Not a LazyVStack: it kept a row's old right-click menu after the
+                        // row changed, so a collapsed stack still offered "Collapse" and
+                        // never "Expand". The list is at most 100 events.
+                        VStack(alignment: .leading, spacing: 0) {
                             ForEach(groups) { group in
                                 let heading = ActivityGroups.headingID(group)
-                                GroupHeader(group: group, isSelected: selection.wrappedValue == heading) {
-                                    hover(heading, $0)
-                                } action: {
-                                    model.open(group)
-                                }
-                                .id(heading)
-                                .contextMenu { snoozeItems(group, in: groups) }
-                                .background(DeployTint.color(group.deployPhase))
-                                .modifier(StackLine(
-                                    group: group, joinsAbove: group.stackedWithPrevious, joinsBelow: true, inset: 10
-                                ))
-                                if group.events.isEmpty {
-                                    Text(group.deploys.first?.summary ?? "No new activity")
-                                        .font(.caption)
-                                        .foregroundStyle(.tertiary)
-                                        .lineLimit(1)
-                                        .padding(.leading, 36)
-                                        .padding(.vertical, 4)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                        .contentShape(Rectangle())
-                                        .contextMenu { snoozeItems(group, in: groups) }
-                                        .background(DeployTint.color(group.deployPhase))
-                                        .modifier(StackLine(
-                                            group: group, joinsAbove: true, joinsBelow: group.stackedWithNext, inset: 4
-                                        ))
-                                }
-                                ForEach(group.events) { event in
-                                    let row = ActivityGroups.eventID(event)
-                                    EventRow(event: event, isSelected: selection.wrappedValue == row) {
-                                        hover(row, $0)
+                                if !group.folded.isEmpty {
+                                    StackSummary(group: group, isSelected: selection.wrappedValue == heading) {
+                                        hover(heading, $0)
                                     } action: {
-                                        model.open(event)
+                                        model.setStack(group.members.map(\.prURL), collapsed: false)
                                     }
-                                    .id(row)
-                                    .contextMenu { snoozeItems(group, in: groups) }
+                                    .id(heading)
+                                    .contextMenu { groupMenu(group, in: groups) }
+                                } else {
+                                    GroupHeader(group: group, isSelected: selection.wrappedValue == heading) {
+                                        hover(heading, $0)
+                                    } action: {
+                                        model.open(group)
+                                    }
+                                    .id(heading)
+                                    .contextMenu { groupMenu(group, in: groups) }
                                     .background(DeployTint.color(group.deployPhase))
                                     .modifier(StackLine(
-                                        group: group, joinsAbove: true,
-                                        joinsBelow: event.id != group.events.last?.id || group.stackedWithNext, inset: 4
+                                        group: group, joinsAbove: group.stackedWithPrevious, joinsBelow: true, inset: 10
                                     ))
+                                    if group.events.isEmpty {
+                                        Text(group.deploys.first?.summary ?? "No new activity")
+                                            .font(.caption)
+                                            .foregroundStyle(.tertiary)
+                                            .lineLimit(1)
+                                            .padding(.leading, 36)
+                                            .padding(.vertical, 4)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                            .contentShape(Rectangle())
+                                            .contextMenu { groupMenu(group, in: groups) }
+                                            .background(DeployTint.color(group.deployPhase))
+                                            .modifier(StackLine(
+                                                group: group, joinsAbove: true, joinsBelow: group.stackedWithNext, inset: 4
+                                            ))
+                                    }
+                                    ForEach(group.events) { event in
+                                        let row = ActivityGroups.eventID(event)
+                                        EventRow(event: event, isSelected: selection.wrappedValue == row) {
+                                            hover(row, $0)
+                                        } action: {
+                                            model.open(event)
+                                        }
+                                        .id(row)
+                                        .contextMenu { groupMenu(group, in: groups) }
+                                        .background(DeployTint.color(group.deployPhase))
+                                        .modifier(StackLine(
+                                            group: group, joinsAbove: true,
+                                            joinsBelow: event.id != group.events.last?.id || group.stackedWithNext, inset: 4
+                                        ))
+                                    }
                                 }
                             }
                         }
@@ -230,28 +243,54 @@ struct MenuView: View {
     private func open(_ row: String?) {
         guard let row else { return }
         for group in activityGroups() {
-            if ActivityGroups.headingID(group) == row { return model.open(group) }
+            if ActivityGroups.headingID(group) == row {
+                // A collapsed stack's row expands it, as clicking it does.
+                if !group.folded.isEmpty {
+                    return model.setStack(group.members.map(\.prURL), collapsed: false)
+                }
+                return model.open(group)
+            }
             if let event = group.events.first(where: { ActivityGroups.eventID($0) == row }) {
                 return model.open(event)
             }
         }
     }
 
-    /// A group's right-click menu: snooze (or, set to forever, hide) its pull request, or
-    /// every PR of its stack shown in the menu. How long is set in Settings.
-    @ViewBuilder private func snoozeItems(_ group: ActivityGroups.Group, in groups: [ActivityGroups.Group]) -> some View {
+    /// A group's right-click menu: collapse or expand its stack, and snooze (or, set to
+    /// forever, hide) its pull request or every PR of its stack shown in the menu. How
+    /// long is set in Settings.
+    @ViewBuilder private func groupMenu(_ group: ActivityGroups.Group, in groups: [ActivityGroups.Group]) -> some View {
         let duration = model.settings.current.snoozeDuration
         let suffix = duration == .forever ? "" : " for \(duration.title)"
         let verb = duration == .forever ? "Hide" : "Snooze"
-        Button("\(verb) \(group.label)\(suffix)") { model.snooze([group.prURL]) }
-        if let bottom = group.open?.stack?.bottom {
-            let stack = groups.filter { $0.open?.stack?.bottom == bottom }
+        let stack = stackMembers(of: group, in: groups)
+        if !group.folded.isEmpty {
+            Button("Expand the stack") { model.setStack(stack.map(\.prURL), collapsed: false) }
+            Divider()
+            Button("\(verb) the stack (\(stack.count) pull requests)\(suffix)") {
+                model.snooze(stack.map(\.prURL))
+            }
+        } else {
+            if stack.count > 1 {
+                Button("Collapse the stack (\(stack.count) pull requests)") {
+                    model.setStack(stack.map(\.prURL), collapsed: true)
+                }
+                Divider()
+            }
+            Button("\(verb) \(group.label)\(suffix)") { model.snooze([group.prURL]) }
             if stack.count > 1 {
                 Button("\(verb) the stack (\(stack.count) pull requests)\(suffix)") {
                     model.snooze(stack.map(\.prURL))
                 }
             }
         }
+    }
+
+    /// Every PR of the group's stack listed in the menu, folded ones included; just the
+    /// group outside a stack.
+    private func stackMembers(of group: ActivityGroups.Group, in groups: [ActivityGroups.Group]) -> [ActivityGroups.Group] {
+        guard let bottom = group.open?.stack?.bottom else { return group.members }
+        return groups.flatMap(\.members).filter { $0.open?.stack?.bottom == bottom }
     }
 
     private func showSettings() {
@@ -266,7 +305,8 @@ struct MenuView: View {
             open: model.settings.current.showOpenPullRequests ? model.openPRs : nil,
             deploys: model.deploys,
             sort: model.settings.current.activitySort,
-            hiding: model.snoozedURLs
+            hiding: model.snoozedURLs,
+            collapsed: model.collapsedStacks
         )
     }
 }
@@ -512,8 +552,121 @@ private struct GroupHeader: View {
         lines += group.deploys.map(\.summary)
         lines.append(group.deployRun == nil ? "Open the pull request"
             : group.deployPhase == .waiting ? "Open the workflow run to approve it" : "Open the workflow run")
-        lines.append("Right-click to snooze")
+        lines.append(group.open?.stack != nil ? "Right-click to collapse the stack or snooze" : "Right-click to snooze")
         return lines.joined(separator: "\n")
+    }
+}
+
+/// A collapsed stack's one row, in the stack's bracket: its repository and PR numbers,
+/// how its PRs stand taken together, and how much is new. Clicking it expands the stack.
+private struct StackSummary: View {
+    let group: ActivityGroups.Group
+    let isSelected: Bool
+    let onHover: (Bool) -> Void
+    let action: () -> Void
+
+    private var prs: [OpenPullRequest] { group.members.compactMap(\.open) }
+
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(repo).font(.caption.weight(.semibold).monospaced())
+                        .lineLimit(1).fixedSize()
+                    Text(numbers).font(.caption.monospaced()).lineLimit(1).fixedSize()
+                    // The bottom PR's title, which usually names what the stack is for.
+                    Text(group.title).font(.caption).lineLimit(1).truncationMode(.tail)
+                    Spacer(minLength: 0)
+                }
+                HStack(spacing: 4) {
+                    chip("\(group.members.count)", icon: "square.stack.3d.up", tint: .accentColor)
+                    switch ci {
+                    case .passing: chip("CI", icon: "checkmark", tint: .green)
+                    case .failing: chip("CI", icon: "xmark", tint: .red)
+                    case .running: chip("CI", icon: "clock", tint: .secondary)
+                    case nil: EmptyView()
+                    }
+                    if approved > 0 {
+                        chip("\(approved)/\(prs.count) approved", icon: "checkmark", tint: .green)
+                    }
+                    if changesRequested {
+                        chip("Changes", icon: "exclamationmark", tint: .red)
+                    }
+                    let unresolved = prs.map(\.unresolvedThreads).reduce(0, +)
+                    if unresolved > 0 {
+                        chip("\(unresolved)", icon: "text.bubble", tint: .orange)
+                    }
+                    if unread > 0 {
+                        chip("\(unread) new", icon: nil, tint: .accentColor)
+                    } else if updates > 0 {
+                        chip(updates == 1 ? "1 update" : "\(updates) updates", icon: nil, tint: .secondary)
+                    }
+                }
+                .fixedSize()
+            }
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 12)
+            .padding(.top, 10)
+            .padding(.bottom, 6)
+            .contentShape(Rectangle())
+            .background(isSelected ? Color.primary.opacity(0.06) : .clear)
+            // The stack's bracket, closed at both ends: a stack folded into one row.
+            .overlay(alignment: .leading) {
+                FoldedStackBracket()
+                    .frame(width: 6)
+                    .padding(.top, 10)
+                    .padding(.bottom, 6)
+                    .padding(.leading, 4)
+            }
+        }
+        .buttonStyle(.plain)
+        .onHover(perform: onHover)
+        .help(tooltip)
+    }
+
+    /// "api", as the menu shows repositories.
+    private var repo: String {
+        let label = group.label
+        return label.split(separator: "#").first.map(String.init) ?? label
+    }
+
+    /// "#12 #13 #14", bottom first.
+    private var numbers: String {
+        group.members.map { "#" + ($0.label.split(separator: "#").last.map(String.init) ?? $0.label) }
+            .joined(separator: " ")
+    }
+
+    /// Failing when any PR fails, running when any is still running, passing when every
+    /// PR with checks passed.
+    private var ci: OpenPullRequest.CIState? {
+        let states = prs.compactMap(\.ci)
+        if states.contains(.failing) { return .failing }
+        if states.contains(.running) { return .running }
+        return states.isEmpty ? nil : .passing
+    }
+
+    private var approved: Int { prs.filter { !$0.isDraft && $0.review == .approved }.count }
+    private var changesRequested: Bool { prs.contains { !$0.isDraft && $0.review == .changesRequested } }
+    private var updates: Int { group.members.map(\.events.count).reduce(0, +) }
+    private var unread: Int { group.members.flatMap(\.events).filter(\.isUnread).count }
+
+    private var tooltip: String {
+        var lines = group.members.map { "\($0.label) \($0.title)" }
+        lines.append("Click to expand the stack")
+        lines.append("Right-click to snooze it")
+        return lines.joined(separator: "\n")
+    }
+
+    private func chip(_ text: String, icon: String?, tint: Color) -> some View {
+        HStack(spacing: 2) {
+            if let icon { Image(systemName: icon).font(.caption2.weight(.bold)) }
+            Text(text)
+        }
+        .font(.caption2.weight(.medium))
+        .foregroundStyle(tint)
+        .padding(.horizontal, 5)
+        .padding(.vertical, 1)
+        .background(Capsule().fill(tint.opacity(0.12)))
     }
 }
 
@@ -577,6 +730,48 @@ private struct StackBracket: Shape {
             path.addLine(to: CGPoint(x: x, y: rect.maxY))
         }
         return path
+    }
+}
+
+/// A collapsed stack's bracket: `StackBracket`'s two ends, with dots between them for
+/// the pull requests folded away.
+private struct FoldedStackBracket: View {
+    var body: some View {
+        let color = Color.accentColor.opacity(0.7)
+        ZStack {
+            Ends().stroke(color, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+            Dots().stroke(color, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+        }
+    }
+
+    private struct Ends: Shape {
+        func path(in rect: CGRect) -> Path {
+            var path = Path()
+            let x = rect.minX + 1
+            path.move(to: CGPoint(x: rect.maxX, y: rect.minY))
+            path.addArc(tangent1End: CGPoint(x: x, y: rect.minY), tangent2End: CGPoint(x: x, y: rect.maxY), radius: 3)
+            path.addLine(to: CGPoint(x: x, y: rect.minY + 4))
+            path.move(to: CGPoint(x: x, y: rect.maxY - 4))
+            path.addArc(tangent1End: CGPoint(x: x, y: rect.maxY), tangent2End: CGPoint(x: rect.maxX, y: rect.maxY), radius: 3)
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+            return path
+        }
+    }
+
+    /// Evenly spaced dots between the ends, as many as fit.
+    private struct Dots: Shape {
+        func path(in rect: CGRect) -> Path {
+            var path = Path()
+            let x = rect.minX + 1, top = rect.minY + 8, bottom = rect.maxY - 8
+            guard bottom > top else { return path }
+            let gaps = max(1, Int((bottom - top) / 4))
+            for i in 0...gaps {
+                let y = top + (bottom - top) * CGFloat(i) / CGFloat(gaps)
+                path.move(to: CGPoint(x: x, y: y))
+                path.addLine(to: CGPoint(x: x, y: y + 0.01))
+            }
+            return path
+        }
     }
 }
 

@@ -30,6 +30,9 @@ final class AppModel {
         Set(snoozes.filter { $0.isActive(at: Date()) }.map(\.prURL))
     }
 
+    /// The pull requests of the stacks the menu shows collapsed to one row.
+    private(set) var collapsedStacks: Set<String> = []
+
     /// The open PRs to show: none from another org (the org was just changed and not polled
     /// yet), none from muted repositories, and no drafts when they're ignored.
     var openPRs: [OpenPullRequest] {
@@ -85,6 +88,7 @@ final class AppModel {
         history = state.history
         trackedDeploys = state.deploys
         snoozes = state.snoozes
+        collapsedStacks = Set(state.collapsedStacks)
     }
 
     /// Demo GIFs only: show a finished poll without talking to GitHub.
@@ -200,7 +204,9 @@ final class AppModel {
             events.removeAll { snoozed.contains($0.prURL) }
             // Stacks are found before muted repos and ignored drafts are hidden, so a PR
             // keeps its place in a stack when one below it isn't shown.
-            polledOpenPRs = (org, Stacks.assign(snapshot.myPullRequests.map(OpenPullRequest.init)))
+            let stacked = Stacks.assign(snapshot.myPullRequests.map(OpenPullRequest.init))
+            polledOpenPRs = (org, stacked)
+            if state.updateCollapsedStacks(open: stacked) { collapsedStacks = Set(state.collapsedStacks) }
             lastPoll = Date()
             lastError = nil
             save()
@@ -386,6 +392,13 @@ final class AppModel {
     func snooze(_ urls: [String]) {
         state.snooze(urls, for: settings.current.snoozeDuration, now: Date())
         snoozes = state.snoozes
+        save()
+    }
+
+    /// Shows a stack in the menu as one row, or as its pull requests again.
+    func setStack(_ urls: [String], collapsed: Bool) {
+        state.setStack(urls, collapsed: collapsed, open: polledOpenPRs?.prs ?? [])
+        collapsedStacks = Set(state.collapsedStacks)
         save()
     }
 
