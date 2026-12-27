@@ -177,8 +177,15 @@ public enum ActivityGroups {
         /// joins them with a line.
         public var stackedWithPrevious = false
         public var stackedWithNext = false
+        /// Set on the one group a collapsed stack shows as: the stack's other PRs, which
+        /// the menu folds into a single row with it, bottom first.
+        public var folded: [Group] = []
 
         public var id: String { prURL }
+
+        /// This group and those folded into it, bottom first.
+        public var members: [Group] { [self] + folded }
+
 
         /// The deploy most in need of attention, which colours the group.
         public var deployPhase: DeployWatch.Phase? { deploys.map(\.phase).min() }
@@ -212,9 +219,12 @@ public enum ActivityGroups {
     ///
     /// The pull requests in `hiding` (snoozed) are left out, events, open PR and deploys
     /// alike; the rest of their stack stays together without them.
+    ///
+    /// A stack with any PR in `collapsed` that still lists more than one PR becomes one
+    /// group, its first PR's, with the rest in `folded`, at the stack's place.
     public static func build(
         history: [PREvent], open: [OpenPullRequest]?, deploys: [DeployWatch] = [],
-        sort: ActivitySort = .activity, hiding: Set<String> = []
+        sort: ActivitySort = .activity, hiding: Set<String> = [], collapsed: Set<String> = []
     ) -> [Group] {
         let history = history.filter { !hiding.contains($0.prURL) }
         let open = open?.filter { !hiding.contains($0.url) }
@@ -288,6 +298,7 @@ public enum ActivityGroups {
         var groups: [Group] = []
         for key in stackOrder {
             let urls = members[key]!
+            var stack: [Group] = []
             for (index, url) in urls.enumerated() {
                 let events = byPR[url] ?? []
                 let pr = openByURL[url]
@@ -299,7 +310,15 @@ public enum ActivityGroups {
                 group.deploys = followed.sorted { ($0.phase, $0.environment) < ($1.phase, $1.environment) }
                 group.stackedWithPrevious = index > 0
                 group.stackedWithNext = index < urls.count - 1
-                groups.append(group)
+                stack.append(group)
+            }
+            if stack.count > 1, urls.contains(where: collapsed.contains) {
+                var first = stack[0]
+                first.stackedWithNext = false
+                first.folded = Array(stack.dropFirst())
+                groups.append(first)
+            } else {
+                groups += stack
             }
         }
         return groups

@@ -165,3 +165,76 @@ func aStackStaysTogetherInEveryOrder(sort: ActivitySort, expected: [String]) thr
     #expect(groups.map(\.label) == ["api#1", "api#3", "api#7"])
     #expect(groups.map(\.stackedWithNext) == [true, false, false])
 }
+
+// MARK: - Collapsing
+
+private func url(_ number: Int) -> String { "https://github.com/acme/api/pull/\(number)" }
+
+@Test func aCollapsedStackIsOneGroupAtItsPlace() throws {
+    let prs = try open([
+        pr(number: 1), pr(number: 2, base: "branch-1"), pr(number: 3, base: "branch-2"), pr(number: 7),
+    ])
+    let comment = PREvent(
+        id: "c", kind: .comment, repo: "acme/api", number: 3, prTitle: "A change",
+        prURL: url(3), author: "alice", headline: "alice commented", snippet: "",
+        url: "https://github.com/c/c", date: now
+    )
+    let groups = ActivityGroups.build(history: [comment], open: prs, sort: .name, collapsed: [url(2)])
+    #expect(groups.map(\.label) == ["api#1", "api#7"])
+    #expect(groups[0].folded.map(\.label) == ["api#2", "api#3"])
+    #expect(groups[0].members.flatMap(\.events).map(\.id) == ["c"])
+    #expect(groups.map(\.stackedWithNext) == [false, false])
+    // One row for the keyboard, without the folded PR's event.
+    #expect(ActivityGroups.rowIDs(groups) == ["group:" + url(1), "group:" + url(7)])
+}
+
+@Test func aCollapsedStackDownToOnePullRequestIsListedAsUsual() throws {
+    let prs = try open([pr(number: 1), pr(number: 2, base: "branch-1")])
+    let groups = ActivityGroups.build(
+        history: [], open: prs, hiding: [url(2)], collapsed: [url(1), url(2)]
+    )
+    #expect(groups.map(\.label) == ["api#1"])
+    #expect(groups[0].folded.isEmpty)
+}
+
+@Test func collapsingAndExpandingAStack() {
+    var state = PersistedState()
+    state.setStack([url(2), url(1)], collapsed: true)
+    #expect(state.collapsedStacks == [url(1), url(2)])
+    state.setStack([url(1), url(2)], collapsed: false)
+    #expect(state.collapsedStacks.isEmpty)
+}
+
+@Test func aCollapsedStackKeepsUpWithItsPullRequests() throws {
+    var state = PersistedState()
+    state.collapsedStacks = [url(1), url(2), url(9)]
+    // #1 merged, #3 opened on top of #2, and #9 (in no stack now) is forgotten.
+    let prs = try open([pr(number: 2), pr(number: 3, base: "branch-2"), pr(number: 9)])
+    let changed = state.updateCollapsedStacks(open: prs)
+    #expect(changed)
+    #expect(state.collapsedStacks == [url(2), url(3)])
+    let again = state.updateCollapsedStacks(open: prs)
+    #expect(!again)
+}
+
+@Test func collapsedStacksAreSaved() throws {
+    var state = PersistedState()
+    state.collapsedStacks = [url(1)]
+    let data = try JSONEncoder().encode(state)
+    #expect(try JSONDecoder().decode(PersistedState.self, from: data).collapsedStacks == [url(1)])
+    // A state file from before collapsing existed still loads.
+    #expect(try JSONDecoder().decode(PersistedState.self, from: Data("{}".utf8)).collapsedStacks.isEmpty)
+}
+
+@Test func expandingAStackTakesItsUnlistedPullRequestsToo() throws {
+    // #3 is a draft the menu leaves out; it was collapsed with the rest.
+    let prs = try open([pr(number: 1), pr(number: 2, base: "branch-1"), pr(number: 3, base: "branch-2"), pr(number: 7)])
+    var state = PersistedState()
+    state.collapsedStacks = [url(1), url(2), url(3)]
+    state.setStack([url(1), url(2)], collapsed: false, open: prs)
+    #expect(state.collapsedStacks.isEmpty)
+    // So the next poll doesn't collapse it again.
+    let changed = state.updateCollapsedStacks(open: prs)
+    #expect(!changed)
+    #expect(state.collapsedStacks.isEmpty)
+}

@@ -8,6 +8,13 @@ Added, Changed, Deprecated or Removed is a minor, and Breaking is a major.
 
 ## [Unreleased]
 
+### Added
+- Collapse a stack to one row: right-click any of its pull requests and choose **Collapse
+  the stack**. The row shows the stack's repository, numbers and first title, its CI
+  and reviews taken together, and how much is new; click it to expand. A stack stays
+  collapsed across restarts, when its bottom pull request merges, and when one is
+  opened on top.
+
 ### Changed
 - Settings has a new **Menu** tab, so no page is long: what the menu lists, its order and
   Snooze moved there from Notifications, and the filters (bots, drafts, muted

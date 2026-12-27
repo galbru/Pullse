@@ -45,7 +45,8 @@ extension ActivityGroups {
     /// Row ids in the menu's order, for moving through it with the keyboard: each
     /// group's heading, then its events.
     public static func rowIDs(_ groups: [Group]) -> [String] {
-        groups.flatMap { [headingID($0)] + $0.events.map(eventID) }
+        // A collapsed stack is its one row; its events aren't listed.
+        groups.flatMap { [headingID($0)] + ($0.folded.isEmpty ? $0.events.map(eventID) : []) }
     }
 
     public static func headingID(_ group: Group) -> String { "group:" + group.prURL }
