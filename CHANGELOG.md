@@ -8,6 +8,8 @@ Added, Changed, Deprecated or Removed is a minor, and Breaking is a major.
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-27
+
 ### Added
 - Collapse a stack to one row: right-click any of its pull requests and choose **Collapse
   the stack**. The row shows the stack's repository, numbers and first title, its CI
