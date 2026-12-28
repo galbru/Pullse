@@ -8,6 +8,11 @@ Added, Changed, Deprecated or Removed is a minor, and Breaking is a major.
 
 ## [Unreleased]
 
+### Fixed
+- The menu no longer shifts sideways and cuts off both edges when a merged pull request is
+  followed into many environments: its chips (and any other row of chips) now wrap onto
+  another line.
+
 ## [0.20.0] - 2026-12-27
 
 ### Added
