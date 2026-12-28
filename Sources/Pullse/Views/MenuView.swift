@@ -38,7 +38,10 @@ struct MenuView: View {
                     ScrollView {
                         // Not a LazyVStack: it kept a row's old right-click menu after the
                         // row changed, so a collapsed stack still offered "Collapse" and
-                        // never "Expand". The list is at most 100 events.
+                        // never "Expand". The list is at most 100 events. Unlike a lazy
+                        // stack it is as wide as its widest row, and the ScrollView and the
+                        // menu follow it, so a row must never be wider than the menu: chips
+                        // wrap (`ChipFlow`) rather than run off the edge.
                         VStack(alignment: .leading, spacing: 0) {
                             ForEach(groups) { group in
                                 let heading = ActivityGroups.headingID(group)
@@ -573,12 +576,12 @@ private struct StackSummary: View {
                 HStack(spacing: 6) {
                     Text(repo).font(.caption.weight(.semibold).monospaced())
                         .lineLimit(1).fixedSize()
-                    Text(numbers).font(.caption.monospaced()).lineLimit(1).fixedSize()
+                    Text(numbers).font(.caption.monospaced()).lineLimit(1).layoutPriority(1)
                     // The bottom PR's title, which usually names what the stack is for.
                     Text(group.title).font(.caption).lineLimit(1).truncationMode(.tail)
                     Spacer(minLength: 0)
                 }
-                HStack(spacing: 4) {
+                ChipFlow {
                     chip("\(group.members.count)", icon: "square.stack.3d.up", tint: .accentColor)
                     switch ci {
                     case .passing: chip("CI", icon: "checkmark", tint: .green)
@@ -602,7 +605,6 @@ private struct StackSummary: View {
                         chip(updates == 1 ? "1 update" : "\(updates) updates", icon: nil, tint: .secondary)
                     }
                 }
-                .fixedSize()
             }
             .foregroundStyle(.secondary)
             .padding(.horizontal, 12)
@@ -793,7 +795,7 @@ private struct DeployChips: View {
     let deploys: [DeployWatch]
 
     var body: some View {
-        HStack(spacing: 4) {
+        ChipFlow {
             chip("Merged", icon: "arrow.triangle.merge", tint: .purple)
             ForEach(deploys) { deploy in
                 switch deploy.phase {
@@ -803,7 +805,6 @@ private struct DeployChips: View {
                 }
             }
         }
-        .fixedSize()
     }
 
     private func chip(_ text: String, icon: String, tint: Color) -> some View {
@@ -830,7 +831,7 @@ private struct StatusChips: View {
     }
 
     var body: some View {
-        HStack(spacing: 4) {
+        ChipFlow {
             // First: once queued, the PR is on its way in and the rest matters less.
             if pr.inMergeQueue {
                 chip("Q", icon: nil, tint: .purple)
@@ -859,7 +860,6 @@ private struct StatusChips: View {
                 chip("\(pr.unresolvedThreads)", icon: "text.bubble", tint: .orange)
             }
         }
-        .fixedSize()
     }
 
     private func chip(_ text: String, icon: String?, tint: Color) -> some View {
@@ -872,6 +872,49 @@ private struct StatusChips: View {
         .padding(.horizontal, 5)
         .padding(.vertical, 1)
         .background(Capsule().fill(tint.opacity(0.12)))
+    }
+}
+
+/// Chips in a row that wraps to another line when they don't fit, so a merged PR followed
+/// into many environments doesn't make its row wider than the menu. Each chip keeps its
+/// own size.
+private struct ChipFlow: Layout {
+    var spacing: CGFloat = 4
+    var lineSpacing: CGFloat = 3
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let frames = arrange(subviews, width: proposal.width ?? .infinity)
+        let width = frames.map(\.maxX).max() ?? 0
+        let height = frames.map(\.maxY).max() ?? 0
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (subview, frame) in zip(subviews, arrange(subviews, width: bounds.width)) {
+            subview.place(
+                at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                proposal: ProposedViewSize(frame.size)
+            )
+        }
+    }
+
+    /// Each chip's frame, left to right, starting a new line when the next one would pass
+    /// `width`. A chip wider than `width` on its own still gets a line to itself.
+    private func arrange(_ subviews: Subviews, width: CGFloat) -> [CGRect] {
+        var frames: [CGRect] = []
+        var x: CGFloat = 0, y: CGFloat = 0, lineHeight: CGFloat = 0
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > width {
+                x = 0
+                y += lineHeight + lineSpacing
+                lineHeight = 0
+            }
+            frames.append(CGRect(origin: CGPoint(x: x, y: y), size: size))
+            x += size.width + spacing
+            lineHeight = max(lineHeight, size.height)
+        }
+        return frames
     }
 }
 
